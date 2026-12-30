@@ -98,6 +98,7 @@ enum
 	NEWPC	= (1<<4),
 	DBRAN	= (1<<5),
 	THREOP	= (1<<6),
+	MODCHK	= (1<<7),
 
 	ANDAND	= 1,
 	OROR	= 2,
@@ -447,6 +448,19 @@ punt(Inst *i, int m, void (*fn)(void))
 	modrm(Oldw, O(REG, FP), RTMP, RFP);
 	modrm(Oldw, O(REG, MP), RTMP, RMP);
 
+	if(m & MODCHK) {
+		/* the module called may be interpreted: leave it to xec */
+		modrm(Oldw, O(REG, M), RTMP, RTA);
+		modrm(Ocmpi, O(Modlink, compiled), RTA, 7);// CMPL $0, M.compiled
+		genb(0x00);
+		gen2(Ojneb, 0x06);		// JNE	.+6
+		genb(Opopl+RDI);
+		genb(Opopl+RSI);
+		genb(Opopl+RDX);
+		genb(Opopl+RCX);
+		genb(Opopl+RBX);
+		genb(Oret);
+	}
 	if(m & NEWPC) {
 		modrm(Oldw, O(REG, PC), RTMP, RAX);
 		gen2(Ojmprm, (3<<6)|(4<<3)|RAX);
@@ -900,7 +914,7 @@ comp(Inst *i)
 		if((i->add&ARM) == AXIMM)
 			commcall(i);
 		else
-			punt(i, SRCOP|DSTOP|THREOP|WRTPC|NEWPC, optab[i->op]);
+			punt(i, SRCOP|DSTOP|THREOP|WRTPC|MODCHK|NEWPC, optab[i->op]);
 		break;
 	case ISEND:
 	case IRECV:
