@@ -1843,7 +1843,8 @@ typecom(Type *t)
 	if(t == nil || t->initialize != 0)
 		return;
 
-	tmp = mallocz(4096*sizeof(uchar), 0);
+	/* at most 11 bytes of code a pointer (comd), and a few to begin and end */
+	tmp = mallocz(16+t->np*8*11, 0);
 	if(tmp == nil)
 		error(exNomem);
 
