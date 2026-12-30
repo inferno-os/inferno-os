@@ -200,6 +200,7 @@ rmcall(void)
 	((void(*)(Frame*))R.dt)(f);
 	R.SP = (uchar*)f;
 	R.FP = f->fp;
+	R.PC = f->lr;
 	if(f->t == nil)
 		unextend(f);
 	else
@@ -699,7 +700,7 @@ shrl(Inst *i)
 	int c;
 
 	if(USRC(i->add) != AIMM) {
-		punt(i, SRCOP|DSTOP|THREOP, optab[i->op]);
+		punt(i, SRCOP|DSTOP|THREOP|WRTPC, optab[i->op]);
 		return;
 	}
 	c = i->s.imm;
@@ -740,7 +741,7 @@ shll(Inst *i)
 	int c;
 
 	if(USRC(i->add) != AIMM) {
-		punt(i, SRCOP|DSTOP|THREOP, optab[i->op]);
+		punt(i, SRCOP|DSTOP|THREOP|WRTPC, optab[i->op]);
 		return;
 	}
 	c = i->s.imm;
@@ -813,7 +814,7 @@ comp(Inst *i)
 		punt(i, SRCOP|DSTOP|TCHECK|WRTPC, optab[i->op]);
 		break;
 	case ISPAWN:
-		punt(i, SRCOP|DBRAN, optab[i->op]);
+		punt(i, SRCOP|DBRAN|WRTPC, optab[i->op]);
 		break;
 	case IBNEC:
 	case IBEQC:
@@ -825,11 +826,11 @@ comp(Inst *i)
 		break;
 	case ICASEC:
 		comcase(i, 0);
-		punt(i, SRCOP|DSTOP|NEWPC, optab[i->op]);
+		punt(i, SRCOP|DSTOP|NEWPC|WRTPC, optab[i->op]);
 		break;
 	case ICASEL:
 		comcasel(i);
-		punt(i, SRCOP|DSTOP|NEWPC, optab[i->op]);
+		punt(i, SRCOP|DSTOP|NEWPC|WRTPC, optab[i->op]);
 		break;
 	case IADDC:
 	case IMULL:
@@ -837,13 +838,13 @@ comp(Inst *i)
 	case IMODL:
 	case ILSRL:
 	case IMNEWZ:
-		punt(i, SRCOP|DSTOP|THREOP, optab[i->op]);
+		punt(i, SRCOP|DSTOP|THREOP|WRTPC, optab[i->op]);
 		break;
 	case IMFRAME:
 		if((i->add&ARM) == AXIMM)
 			commframe(i);
 		else
-			punt(i, SRCOP|DSTOP|THREOP, optab[i->op]);
+			punt(i, SRCOP|DSTOP|THREOP|WRTPC, optab[i->op]);
 		break;
 	case ILOAD:
 	case INEWA:
@@ -880,21 +881,21 @@ comp(Inst *i)
 	case ICVTCA:
 	case ISLICEC:
 	case INBALT:
-		punt(i, SRCOP|DSTOP, optab[i->op]);
+		punt(i, SRCOP|DSTOP|WRTPC, optab[i->op]);
 		break;
 	case INEWCM:
 	case INEWCMP:
-		punt(i, SRCOP|DSTOP|THREOP, optab[i->op]);
+		punt(i, SRCOP|DSTOP|THREOP|WRTPC, optab[i->op]);
 		break;
 	case INEWCB:
 	case INEWCW:
 	case INEWCF:
 	case INEWCP:
 	case INEWCL:
-		punt(i, DSTOP|THREOP, optab[i->op]);
+		punt(i, DSTOP|THREOP|WRTPC, optab[i->op]);
 		break;
 	case IEXIT:
-		punt(i, 0, optab[i->op]);
+		punt(i, WRTPC, optab[i->op]);
 		break;
 	case ICVTWB:
 		op13(i, Olw, Osb);
@@ -949,7 +950,7 @@ comp(Inst *i)
 		break;
 	case IFRAME:
 		if(UXSRC(i->add) != SRC(AIMM)) {
-			punt(i, SRCOP|DSTOP, optab[i->op]);
+			punt(i, SRCOP|DSTOP|WRTPC, optab[i->op]);
 			break;
 		}
 		ldc((ulong)mod->type[i->s.imm], Ri);
@@ -1350,10 +1351,10 @@ comp(Inst *i)
 	case IEXPW:
 	case IEXPL:
 	case IEXPF:
-		punt(i, SRCOP|DSTOP|THREOP, optab[i->op]);
+		punt(i, SRCOP|DSTOP|THREOP|WRTPC, optab[i->op]);
 		break;
 	case ISELF:
-		punt(i, DSTOP, optab[i->op]);
+		punt(i, DSTOP|WRTPC, optab[i->op]);
 		break;
 	}
 }
@@ -1390,6 +1391,7 @@ macfrp(void)
 
 	*cp2 |= (code - cp2) - 1;
 	IRR(Osw, O(REG,st),Rreg, Rlink);
+	IRR(Osw, O(REG,PC),Rreg, Rlink);	/* handler() wants the pc of the function in R.FP */
 	IRR(Osw, O(REG,FP),Rreg, Rfp);
 
 	ldc((ulong)rdestroy, Rpic);
@@ -1465,7 +1467,7 @@ macret(void)
 	IRR(Olw, O(Frame,fp),Rfp, Rfp);
 	IRR(Osw, O(REG,FP),Rreg, Rfp);
 	JR(Ojr, Ro1);				// goto lr(Rfp)
-	delay();
+	IRR(Osw, O(REG,PC),Rreg, Ro1);
 
 	*cp6 |= (code - cp6) - 1;		// returning to uncompiled module
 	JR(Ojalr, Rpic);			// call destroy(t(fp))
@@ -1595,6 +1597,7 @@ macmcal(void)
 	IRR(Oaddui, 0,Ro1, Rfp);		// R.FP = f
 
 	IRR(Osw, O(REG,st),Rreg, Rlink);
+	IRR(Osw, O(REG,PC),Rreg, Rzero);	/* in no handler's range: a built-in has none */
 	ldc((ulong)rmcall, Rpic);
 	IRR(Osw, O(REG,FP),Rreg, Ro1);
 	IRR(Osw, O(REG,dt),Rreg, Rj);
@@ -1633,6 +1636,7 @@ macmfra(void)
 {
 	ldc((ulong)rmfram, Rpic);
 	IRR(Osw, O(REG,st),Rreg, Rlink);
+	IRR(Osw, O(REG,PC),Rreg, Rlink);
 	IRR(Osw, O(REG,FP),Rreg, Rfp);
 	IRR(Osw, O(REG,s),Rreg, Ri);
 	IRR(Osw, O(REG,d),Rreg, Rj);
@@ -1666,6 +1670,7 @@ macfram(void)
 
 	IRR(Osw, O(REG,s),Rreg, Ri);		// MOVL	t, R.s
 	IRR(Osw, O(REG,st),Rreg, Rlink);	// MOVL	Rlink, R.st
+	IRR(Osw, O(REG,PC),Rreg, Rlink);	// MOVL	Rlink, R.PC
 	ldc((ulong)extend, Rpic);
 	JR(Ojalr, Rpic);			// CALL	extend
 	IRR(Osw, O(REG,FP),Rreg, Rfp);		// MOVL	RFP, R.FP
@@ -1831,12 +1836,12 @@ patchex(Module *m, ulong *p)
 	if((h = m->htab) == nil)
 		return;
 	for( ; h->etab != nil; h++){
-		h->pc1 = p[h->pc1];
-		h->pc2 = p[h->pc2];
+		h->pc1 = p[h->pc1] * sizeof(*base);
+		h->pc2 = p[h->pc2] * sizeof(*base);
 		for(e = h->etab; e->s != nil; e++)
-			e->pc = p[e->pc];
+			e->pc = p[e->pc] * sizeof(*base);
 		if(e->pc != -1)
-			e->pc = p[e->pc];
+			e->pc = p[e->pc] * sizeof(*base);
 	}
 }
 
@@ -1848,7 +1853,7 @@ compile(Module *m, int size, Modlink *ml)
 	int i, n;
 	ulong *s, tmp[512];
 
-	patch = mallocz(size*sizeof(*patch), 0);
+	patch = mallocz((size+1)*sizeof(*patch), 0);	/* +1: the pc after the last instruction */
 	tinit = malloc(m->ntype*sizeof(*tinit));
 	base = 0;
 
@@ -1884,6 +1889,7 @@ compile(Module *m, int size, Modlink *ml)
 		patch[i] = n;
 		n += code - tmp;
 	}
+	patch[size] = n;
 
 	for(i=0; macinit[i].f; i++) {
 		code = tmp;
