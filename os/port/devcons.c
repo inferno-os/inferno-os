@@ -674,7 +674,7 @@ mseconds(void)
 vlong
 osusectime(void)
 {
-	return (((vlong)boottime*1000)+((vlong)(TK2MS(MACHP(0)->ticks)))*1000);
+	return mseconds()*1000;
 }
 
 vlong
