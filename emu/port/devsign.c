@@ -3,7 +3,7 @@
 #include	"error.h"
 #include	"interp.h"
 #include	<isa.h>
-#include	"runt.h"
+#include	"keyringif.h"
 #include "mp.h"
 #include "libsec.h"
 #include "../../libkeyring/keys.h"
