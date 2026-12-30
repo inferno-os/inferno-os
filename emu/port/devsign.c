@@ -90,21 +90,23 @@ verifysigner(uchar *sign, int len, uchar *data, ulong ndata)
 	if(waserror())
 		goto out;
 	if((n = vs(buf, sizeof(buf)-NUMSIZE-1, &sig, -1)) < 0)	/* owner */
-		goto out;
+		goto done;
 	buf[n] = 0;
 	key = findsignerkey(sigs, sa->name, footprint, (char*)buf);
 	if(key == nil)
-		goto out;
+		goto done;
 	n += snprint((char*)buf+n, NUMSIZE, " %lud", expires);
 	ds = sha1(buf, n, nil, nil);
 	sha1(data, ndata, digest, ds);
 	b.b = betomp(digest, SHA1dlen, nil);
 	if(b.b == nil)
-		goto out;
+		goto done;
 	s.s = betomp(sig.p, sig.ep-sig.p, nil);
 	if(s.s == nil)
-		goto out;
+		goto done;
 	r = (*sa->verify)(b.b, s.s, key->pk);
+done:
+	poperror();
 out:
 	qunlock(&sigs->l);
 	if(b.b != nil)
