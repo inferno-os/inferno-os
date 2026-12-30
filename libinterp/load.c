@@ -257,7 +257,7 @@ parsemod(char *path, uchar *code, ulong length, Dir *dir)
 	}
 	for(i = 0; i < hsize; i++) {
 		id = operand(isp);
-		if(id > hsize) {
+		if(id < 0 || id >= hsize) {
 			kwerrstr("heap id range");
 			goto bad;
 		}
@@ -333,7 +333,7 @@ parsemod(char *path, uchar *code, ulong length, Dir *dir)
 			break;
 		case DEFA:			/* Array */
 			v = disw(isp);
-			if(v < 0 || v > m->ntype) {
+			if(v < 0 || v >= m->ntype) {
 				kwerrstr("bad array type");
 				goto bad;
 			}
