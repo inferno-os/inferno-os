@@ -797,10 +797,10 @@ comcasel(Inst *i)
 	t[-2] = -l-1;			/* Set real count */
 	e = t + t[-2]*6;
 	while(t < e) {
-		t[4] = (ulong)base + patch[t[4]];
+		t[4] = (ulong)(base + patch[t[4]]);
 		t += 6;
 	}
-	t[0] = (ulong)base + patch[t[0]];
+	t[0] = (ulong)(base + patch[t[0]]);
 }
 
 static void
