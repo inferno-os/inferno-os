@@ -15,6 +15,7 @@ static int mpisabus = -1;
 static int mpeisabus = -1;
 extern int i8259elcr;			/* mask of level-triggered interrupts */
 static Apic mpapic[MaxAPICNO+1];
+static Apic mpioapic[MaxAPICNO+1];	/* their numbers may equal processors' */
 static int machno2apicno[MaxAPICNO+1];	/* inverse map: machno -> APIC ID */
 static Lock mprdthilock;
 static int mprdthi;
@@ -147,7 +148,7 @@ mkioapic(PCMPioapic* p)
 	if(mmukmap(p->addr, 0, 1024) == 0)
 		return 0;
 
-	apic = &mpapic[p->apicno];
+	apic = &mpioapic[p->apicno];
 	apic->type = PcmpIOAPIC;
 	apic->apicno = p->apicno;
 	apic->addr = KADDR(p->addr);
@@ -175,7 +176,7 @@ mkiointr(PCMPintr* p)
 
 	aintr = xalloc(sizeof(Aintr));
 	aintr->intr = p;
-	aintr->apic = &mpapic[p->apicno];
+	aintr->apic = &mpioapic[p->apicno];
 	aintr->next = bus->aintr;
 	bus->aintr = aintr;
 
