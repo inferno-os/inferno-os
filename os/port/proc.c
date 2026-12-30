@@ -104,7 +104,7 @@ sched(void)
 void
 ready(Proc *p)
 {
-	int s;
+	int s, pri;
 	Schedq *rq;
 
 	s = splhi();
@@ -114,7 +114,8 @@ ready(Proc *p)
 		return;
 	}
 */
-	rq = &runq[p->pri];
+	pri = p->pri;	/* lock changes it when p is up */
+	rq = &runq[pri];
 	lock(runq);
 	p->rnext = 0;
 	if(rq->tail)
@@ -124,7 +125,7 @@ ready(Proc *p)
 	rq->tail = p;
 
 	nrdy++;
-	occupied |= 1<<p->pri;
+	occupied |= 1<<pri;
 	p->state = Ready;
 	unlock(runq);
 	splx(s);
@@ -177,11 +178,13 @@ loop:
 		goto loop;
 	/* choose first one we last ran on this processor at this level or hasn't moved recently */
 	l = nil;
-	for(p = rq->head; p != nil; p = p->rnext)
+	for(p = rq->head; p != nil; l = p, p = p->rnext)
 		if(p->mp == nil || p->mp == MACHP(m->machno) || p->movetime < MACHP(0)->ticks)
 			break;
-	if(p == nil)
+	if(p == nil){
 		p = rq->head;
+		l = nil;
+	}
 	/* p->mach==0 only when process state is saved */
 	if(p == 0 || p->mach) {
 		unlock(runq);
@@ -195,7 +198,7 @@ loop:
 		rq->head = p->rnext;
 	if(rq->head == nil){
 		rq->tail = nil;
-		occupied &= ~(1<<p->pri);
+		occupied &= ~(1<<(rq-runq));
 	}
 	nrdy--;
 	if(p->dbgstop){
